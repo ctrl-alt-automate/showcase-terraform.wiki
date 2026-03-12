@@ -25,6 +25,7 @@ timeline
     section Engineering
         ADR-007 : Parameter-Driven Module
         ADR-008 : Terraform Native Tests
+        ADR-011 : WAF Module-Scope Alignment
 ```
 
 ## Summary Table
@@ -41,6 +42,7 @@ timeline
 | [ADR-008](#adr-008-terraform-native-tests-with-mock_provider) | Terraform Native Tests with mock_provider | Accepted | Testing | Medium |
 | [ADR-009](#adr-009-domain-split-file-organization) | Domain-Split File Organization | Accepted | Engineering | Low |
 | [ADR-010](#adr-010-resource-locks-disabled-by-default) | Resource Locks Disabled by Default | Accepted | Operations | Low |
+| [ADR-011](#adr-011-waf-module-scope-alignment) | WAF Module-Scope Alignment | Accepted | Engineering | Medium |
 
 ## Decision Flow
 
@@ -557,6 +559,57 @@ Set `enable_resource_locks = false` by default. Production deployments must **ex
 
 ---
 
+## ADR-011: WAF Module-Scope Alignment
+
+**Date:** 2026-03-12
+**Status:** Accepted
+**Category:** Engineering
+**Deciders:** CU Platform Team, Fabrikam
+
+### Context
+
+A systematic validation against the Microsoft Well-Architected Framework (WAF) service guides for Azure Firewall, Virtual WAN, and ExpressRoute identified 7 gaps where the module did not expose configurable parameters for WAF-recommended settings. After verification, 3 were already implemented (`shared_key`, `scale_units`, `dns_proxy_enabled`). Four gaps remained:
+
+1. **Firewall Availability Zones** — Azure Firewall supports zone-redundant deployment across 3 AZs for a 99.99% SLA, but the module did not expose the `zones` parameter
+2. **Hub Routing Preference** — Virtual Hub supports `ExpressRoute`, `VpnGateway`, or `ASPath` routing preference, but the module hardcoded the default without exposing it
+3. **Hub Routing Infrastructure Units** — Virtual Hub's `virtual_router_auto_scale_min_capacity` controls pre-provisioned routing capacity (avoids ~25 min cold-start scaling), but was not exposed
+4. **ExpressRoute FastPath** — Gateway bypass for latency-sensitive VM workloads (requires ErGw3Az tier, >= 10 scale units), not exposed
+
+### Decision
+
+Add all 4 parameters as `optional()` fields in their respective variable objects with **production-safe defaults**:
+
+| Parameter | Default | Rationale |
+|-----------|---------|-----------|
+| `firewall.zones` | `["1","2","3"]` | Maximum SLA, WAF Reliability recommendation |
+| `virtual_hub.hub_routing_preference` | `"ExpressRoute"` | Aligned with CU's ExpressRoute-first connectivity |
+| `virtual_hub.virtual_router_auto_scale_min_capacity` | `2` | Azure minimum, prevents under-provisioning |
+| `expressroute_connection.enable_fastpath` | `false` | Requires ErGw3Az, opt-in for qualifying deployments |
+
+Additionally:
+- 2 new check blocks for continuous validation (AZ redundancy, hub capacity)
+- 1 lifecycle precondition (FastPath requires scale_units >= 10)
+- 13 new tests (36 → 49 total)
+- Deployment summary enriched with WAF compliance fields
+
+### Consequences
+
+**Positive:**
+- Zero breaking changes — all parameters are `optional()` with backward-compatible defaults
+- WAF compliance coverage increases from 14 to 18 conformant items
+- Check blocks provide ongoing warnings if suboptimal configurations are used
+- FastPath precondition prevents misconfiguration (ErGw3Az requirement)
+- Deployment summary now includes WAF compliance indicators
+
+**Negative:**
+- Slight increase in variable complexity (4 new optional fields)
+- Check block warnings may surface during `terraform plan` for existing deployments using single-zone Firewalls
+- FastPath requires Premium ExpressRoute tier (ErGw3Az) which is significantly more expensive
+
+**Related:** ADR-003 (Secured Hub), ADR-004 (ExpressRoute), ADR-007 (Parameter-Driven Module)
+
+---
+
 ## Cross-Reference Matrix
 
 This matrix shows how ADRs relate to module files, compliance controls, and each other:
@@ -573,6 +626,7 @@ This matrix shows how ADRs relate to module files, compliance controls, and each
 | ADR-008 | `tests/connectivity.tftest.hcl` | BIO U.16.1 | ADR-007 | -- |
 | ADR-009 | File structure | -- | ADR-002 | -- |
 | ADR-010 | `resource_locks.tf` | BIO U.10.5 | ADR-007 | -- |
+| ADR-011 | `variables.tf`, `firewall.tf`, `virtual_wan.tf`, `expressroute.tf`, `checks.tf` | WAF Reliability, Performance | ADR-003, ADR-004, ADR-007 | WAF service guides |
 
 ---
 
@@ -614,4 +668,4 @@ stateDiagram-v2
 
 ---
 
-*10 Architecture Decision Records documented for terraform-azurerm-connectivity. Last updated: 2026-03-06.*
+*11 Architecture Decision Records documented for terraform-azurerm-connectivity. Last updated: 2026-03-12.*

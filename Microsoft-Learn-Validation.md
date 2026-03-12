@@ -38,12 +38,12 @@ flowchart LR
 
 ```mermaid
 pie title Validation Results
-    "Fully Conformant" : 14
+    "Fully Conformant" : 18
     "Document as Risk Acceptance" : 2
     "Out of Scope (by design)" : 2
 ```
 
-**14 out of 14** in-scope best practices are fully implemented. Two items are documented risk acceptances (CU decision), and two are intentionally out of scope for this module.
+**18 out of 18** in-scope best practices are fully implemented. Two items are documented risk acceptances (CU decision), and two are intentionally out of scope for this module.
 
 ## Detailed Findings
 
@@ -57,6 +57,9 @@ pie title Validation Results
 | Implement **NSGs** on spoke subnets for subnet-level filtering | [WAF - Virtual WAN Security](https://learn.microsoft.com/azure/well-architected/service-guides/azure-virtual-wan#security) | Implemented |
 | Turn on **Diagnostic Settings** on all Virtual WAN resources | [WAF - Virtual WAN Security](https://learn.microsoft.com/azure/well-architected/service-guides/azure-virtual-wan#security) | Implemented |
 | Deploy all Virtual WAN resources in connectivity subscription | [Zero Trust - vWAN](https://learn.microsoft.com/security/zero-trust/azure-virtual-wan#logical-architecture) | Implemented |
+| Deploy Azure Firewall across **multiple Availability Zones** | [WAF - Firewall Reliability](https://learn.microsoft.com/azure/well-architected/service-guides/azure-firewall#reliability) | Implemented (3 AZs default) |
+| Configure **Hub Routing Preference** for optimal path selection | [WAF - vWAN Performance](https://learn.microsoft.com/azure/well-architected/service-guides/azure-virtual-wan#performance-efficiency) | Implemented (ExpressRoute default) |
+| Set **Virtual Router Auto Scale Min Capacity** | [Hub Settings](https://learn.microsoft.com/azure/virtual-wan/hub-settings) | Implemented (2 units default) |
 
 **Module implementation:**
 
@@ -66,9 +69,10 @@ resource "azurerm_virtual_wan" "this" {
   type = "Standard"
 }
 
-# Firewall in Virtual Hub (AZFW_Hub SKU)
+# Firewall in Virtual Hub (AZFW_Hub SKU) with 3 AZs for 99.99% SLA
 resource "azurerm_firewall" "this" {
   sku_name = "AZFW_Hub"
+  zones    = var.firewall.zones  # Default: ["1", "2", "3"]
   virtual_hub { virtual_hub_id = azurerm_virtual_hub.this.id }
 }
 
@@ -201,6 +205,7 @@ This follows the **distributed DNS architecture** pattern documented by Microsof
 | Set hub routing preference to **ExpressRoute** | [WAF - Performance](https://learn.microsoft.com/azure/well-architected/service-guides/azure-virtual-wan#performance-efficiency) | Implemented |
 | Monitor ER gateway metrics | [Monitor Virtual WAN](https://learn.microsoft.com/azure/virtual-wan/monitor-virtual-wan) | Implemented (Diagnostic Settings) |
 | ExpressRoute for private, dedicated connectivity | [WAF - Security](https://learn.microsoft.com/azure/well-architected/service-guides/azure-virtual-wan#security) | Implemented |
+| Enable **FastPath** for latency-sensitive workloads | [About FastPath](https://learn.microsoft.com/azure/expressroute/about-fastpath) | Implemented (opt-in, requires ErGw3Az) |
 
 **Documented risk acceptance — No VPN backup:**
 
@@ -243,7 +248,7 @@ These features are complementary and can be added without modifying the module's
 
 ```mermaid
 graph TB
-    subgraph CONFORM["Fully Conformant (14)"]
+    subgraph CONFORM["Fully Conformant (18)"]
         direction LR
         C1["vWAN Standard"]
         C2["Secured Hub"]
@@ -259,6 +264,10 @@ graph TB
         C12["ExpressRoute"]
         C13["Hub Routing Pref"]
         C14["Resource Separation"]
+        C15["Firewall AZ<br/>Redundancy"]
+        C16["Hub Routing<br/>Capacity"]
+        C17["Hub Routing<br/>Preference"]
+        C18["FastPath<br/>Support"]
     end
 
     subgraph RISK["Risk Acceptance (2)"]

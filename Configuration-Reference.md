@@ -120,6 +120,7 @@ The module validates variable combinations at plan time:
 | IDPS requires Premium | `azurerm_firewall_policy` | "IDPS requires firewall.sku_tier to be 'Premium'" |
 | DNS resolver subnet keys exist | `azurerm_private_dns_resolver` | "inbound_subnet_key must exist in hub_virtual_network.subnets" |
 | Routing intent requires firewall | `azurerm_virtual_hub_routing_intent` | "Routing intent requires enable_firewall to be true" |
+| FastPath requires ErGw3Az | `azurerm_express_route_connection` | "ExpressRoute FastPath requires at least 10 gateway scale_units" |
 
 ### Postconditions (apply-time, validates provisioned state)
 
@@ -136,6 +137,8 @@ The module validates variable combinations at plan time:
 | Threat intel is Deny | Firewall enabled | "Deviates from CIS Azure v2.0 / BIO compliance" |
 | DNS proxy enabled | Firewall enabled | "Required for FQDN-based rules and Private DNS Zone resolution" |
 | VWAN type is Standard | Always | "Basic does not support Firewall, Routing Intent, or ExpressRoute" |
+| Firewall AZ redundancy | Firewall enabled | "Deploy across at least 2 AZs for high availability (3 AZs for 99.99% SLA)" |
+| Hub routing capacity | Always | "Hub routing infrastructure units below 2 — hub routers take ~25 min to scale" |
 
 ## File Structure
 
@@ -156,7 +159,7 @@ The module validates variable combinations at plan time:
 ├── diagnostics.tf           # Diagnostic Settings (Log Analytics)
 ├── resource_locks.tf        # CanNotDelete locks
 ├── checks.tf                # Continuous validation (check blocks)
-├── tests/                   # 36 native test cases
+├── tests/                   # 49 native test cases
 ├── examples/                # Minimal + Complete examples (incl. backend.tf)
 ├── Makefile                 # Developer workflow
 ├── azure-pipelines.yml      # CI/CD pipeline

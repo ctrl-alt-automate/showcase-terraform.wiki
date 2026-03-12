@@ -79,7 +79,7 @@ flowchart TB
     end
 
     subgraph Stage3["Stage 3: Test"]
-        TEST["terraform test<br/><i>36 tests with mock_provider</i>"]
+        TEST["terraform test<br/><i>49 tests with mock_provider</i>"]
     end
 
     subgraph Stage4["Stage 4: Documentation"]
@@ -129,7 +129,7 @@ sequenceDiagram
     Sec-->>CI: 7 passed, 0 failed
     CI->>Sec: Trivy (vulnerability scan)
     Sec-->>CI: 0 misconfigurations
-    CI->>CI: terraform test (36 tests)
+    CI->>CI: terraform test (49 tests)
     CI->>CI: terraform-docs (freshness)
     CI->>CI: Infracost (cost estimate)
     CI-->>PR: All stages passed
@@ -193,6 +193,7 @@ Every security feature is parameter-driven and can be toggled via variables.
 | **DNS Security** | Private Resolver (no public DNS exposure) | `dns.tf` | Enabled | `enable_dns_resolver` |
 | **Encryption** | ExpressRoute private circuit (no internet) | `expressroute.tf` | Enabled | `enable_expressroute` |
 | **Diagnostics** | All resources to Log Analytics | `diagnostics.tf` | Conditional | `log_analytics_workspace_id` |
+| **AZ Redundancy** | Firewall across 3 Availability Zones | `firewall.tf` | `["1","2","3"]` | `firewall.zones` |
 | **Continuous Validation** | Check blocks warn on deviations | `checks.tf` | Always | N/A (built-in) |
 | **Postconditions** | Validate provisioned resource state | `firewall.tf`, `routing_intent.tf`, `dns.tf` | Conditional | N/A (built-in) |
 
